@@ -1,6 +1,6 @@
 # parasite
 
-Docker Compose stack for running **soju** (private over Tailscale), **tuwunel** (public Matrix homeserver via **cloudflared**), **Miniflux** + **RSSHub** (private RSS reader and feed generator over Tailscale), and **watchtower** (scoped auto-updater) as a non-root user on a Nix server.
+Docker Compose stack for running **soju** (private over Tailscale), **tuwunel** (public Matrix homeserver via **cloudflared**), **Miniflux** + **RSSHub** (private RSS reader and feed generator over Tailscale), **Dozzle** (container monitor over Tailscale), and **watchtower** (scoped auto-updater) as a non-root user on a Nix server.
 
 ```mermaid
 flowchart LR
@@ -78,6 +78,12 @@ Find routes at [docs.rsshub.app](https://docs.rsshub.app/routes/). RSSHub is als
   ```fish
   docker compose exec -T miniflux-db pg_dump -U miniflux miniflux > miniflux.sql
   ```
+
+## Monitoring (Dozzle)
+
+Open `http://<SOJU_BIND_IP>:8081` to see live CPU, memory, network use and logs for this stack's containers.
+
+Dozzle has no login here and holds the Docker socket, which amounts to root on the host if Dozzle is compromised. Keep it on your tailnet only.
 
 ## Root-domain delegation (Cloudflare Pages)
 

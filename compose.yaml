@@ -137,6 +137,25 @@ services:
       start_period: 5s
     labels: *watchtower-labels
 
+  dozzle:
+    image: docker.io/amir20/dozzle:latest
+    container_name: parasite-dozzle
+    restart: unless-stopped
+    ports:
+      - "${SOJU_BIND_IP:-127.0.0.1}:${DOZZLE_PORT:-8081}:8080"
+    environment:
+      # Show only this stack's containers.
+      DOZZLE_FILTER: label=com.centurylinklabs.watchtower.scope=parasite
+    volumes:
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels: *watchtower-labels
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: parasite-cloudflared
