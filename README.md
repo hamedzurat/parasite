@@ -1,6 +1,6 @@
 # parasite
 
-Docker Compose stack for running **soju** (private over Tailscale), **tuwunel** (public Matrix homeserver via **cloudflared**), and **watchtower** (scoped auto-updater) as a non-root user on a Nix server.
+Docker Compose stack for running **soju** (private over Tailscale), **tuwunel** (public Matrix homeserver via **cloudflared**), **Miniflux** + **RSSHub** (private RSS reader and feed generator over Tailscale), and **watchtower** (scoped auto-updater) as a non-root user on a Nix server.
 
 ```mermaid
 flowchart LR
@@ -11,6 +11,10 @@ flowchart LR
   WT -.->|"30m grace period"| Tuwunel["tuwunel (:8008 internal)"]
   WT -.-> CFD
   CFD -->|"http://tuwunel:8008"| Tuwunel
+  Reader["Browser / RSS app (Tailscale)"] -->|":8080"| Miniflux["miniflux"]
+  Miniflux -->|"http://rsshub:1200"| RSSHub["rsshub"]
+  Miniflux --> DB[("postgres")]
+  RSSHub --> Redis[("redis")]
 ```
 
 ## Connect directly to tuwunel?
@@ -19,7 +23,7 @@ Yes. Point any Matrix client (Element, Element X, Cinny, Fluffychat) directly at
 
 ## Quick start (about 10 minutes)
 
-1. Create `.env` from `.env.example` and fill in `SOJU_BIND_IP` (`tailscale ip -4`), `MATRIX_SERVER_NAME`, `MATRIX_PUBLIC_HOST`, and `CLOUDFLARE_TUNNEL_TOKEN`:
+1. Create `.env` from `.env.example` and fill in `SOJU_BIND_IP` (`tailscale ip -4`), `MATRIX_SERVER_NAME`, `MATRIX_PUBLIC_HOST`, `CLOUDFLARE_TUNNEL_TOKEN`, `MINIFLUX_DB_PASSWORD`, and `MINIFLUX_ADMIN_PASSWORD`:
 
    ```fish
    cp .env.example .env
@@ -53,6 +57,27 @@ Yes. Point any Matrix client (Element, Element X, Cinny, Fluffychat) directly at
    ```fish
    ./scripts/tuwunel-registration.sh off
    ```
+
+## RSS (Miniflux + RSSHub)
+
+Open Miniflux at `http://<SOJU_BIND_IP>:8080` and sign in with `MINIFLUX_ADMIN_USERNAME` / `MINIFLUX_ADMIN_PASSWORD`.
+
+To subscribe to an RSSHub route, use the internal hostname as the feed URL. For example:
+
+```text
+http://rsshub:1200/github/release/DIYgod/RSSHub
+```
+
+Find routes at [docs.rsshub.app](https://docs.rsshub.app/routes/). RSSHub is also at `http://<SOJU_BIND_IP>:1200` for trying routes in a browser. It has no access key, so anyone on your tailnet can use it.
+
+- Changing `MINIFLUX_ADMIN_PASSWORD` after first start does not change the existing account. Change it in Miniflux settings.
+- `MINIFLUX_DB_PASSWORD` is stored in the database on first start. Changing it in `.env` alone breaks the connection.
+- Miniflux may fetch private network addresses (needed to reach `rsshub`), so only give accounts to people you trust.
+- Feeds, users and read state live in the `miniflux-db` volume. Back it up with:
+
+  ```fish
+  docker compose exec -T miniflux-db pg_dump -U miniflux miniflux > miniflux.sql
+  ```
 
 ## Root-domain delegation (Cloudflare Pages)
 
@@ -91,7 +116,7 @@ curl -i https://zurat.dev/.well-known/matrix/server
 ## Notes
 
 - **Rootless Docker:** If Docker runs rootless for your non-root user, set `DOCKER_SOCK` in `.env` to your user socket (typically `/run/user/<uid>/docker.sock`).
-- **Auto-updates (Watchtower):** Runs `ghcr.io/nicholas-fedor/watchtower:latest` (maintained fork compatible with modern Docker APIs). It is locked to `scope=parasite` + `WATCHTOWER_LABEL_ENABLE=true`, so it only updates this stack's four containers. Check logs with:
+- **Auto-updates (Watchtower):** Runs `ghcr.io/nicholas-fedor/watchtower:latest` (maintained fork compatible with modern Docker APIs). It is locked to `scope=parasite` + `WATCHTOWER_LABEL_ENABLE=true`, so it only updates this stack's containers. Check logs with:
 
   ```fish
   docker compose logs -f watchtower

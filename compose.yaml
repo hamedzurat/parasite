@@ -50,6 +50,93 @@ services:
       start_period: 30m
     labels: *watchtower-labels
 
+  miniflux:
+    image: ghcr.io/miniflux/miniflux:latest
+    container_name: parasite-miniflux
+    restart: unless-stopped
+    ports:
+      - "${SOJU_BIND_IP:-127.0.0.1}:${MINIFLUX_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://miniflux:${MINIFLUX_DB_PASSWORD:?Set MINIFLUX_DB_PASSWORD in .env}@miniflux-db/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: ${MINIFLUX_ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${MINIFLUX_ADMIN_PASSWORD:?Set MINIFLUX_ADMIN_PASSWORD in .env}
+      BASE_URL: ${MINIFLUX_BASE_URL:-http://${SOJU_BIND_IP:-127.0.0.1}:${MINIFLUX_PORT:-8080}}
+      # Required to subscribe to http://rsshub:1200/... on the internal network.
+      FETCHER_ALLOW_PRIVATE_NETWORKS: "1"
+    depends_on:
+      miniflux-db:
+        condition: service_healthy
+    networks:
+      - feeds
+    healthcheck:
+      test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels: *watchtower-labels
+
+  miniflux-db:
+    # Pinned major version: a new major needs a manual dump and restore.
+    image: docker.io/library/postgres:18
+    container_name: parasite-miniflux-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: ${MINIFLUX_DB_PASSWORD:?Set MINIFLUX_DB_PASSWORD in .env}
+      POSTGRES_DB: miniflux
+    volumes:
+      - miniflux-db:/var/lib/postgresql
+    networks:
+      - feeds
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miniflux"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels: *watchtower-labels
+
+  rsshub:
+    image: ghcr.io/diygod/rsshub:${RSSHUB_TAG:-latest}
+    container_name: parasite-rsshub
+    restart: unless-stopped
+    ports:
+      - "${SOJU_BIND_IP:-127.0.0.1}:${RSSHUB_PORT:-1200}:1200"
+    environment:
+      NODE_ENV: production
+      CACHE_TYPE: redis
+      REDIS_URL: redis://rsshub-redis:6379/
+    depends_on:
+      - rsshub-redis
+    networks:
+      - feeds
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1200/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels: *watchtower-labels
+
+  rsshub-redis:
+    image: docker.io/library/redis:alpine
+    container_name: parasite-rsshub-redis
+    restart: unless-stopped
+    volumes:
+      - rsshub-redis-data:/data
+    networks:
+      - feeds
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 5s
+    labels: *watchtower-labels
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: parasite-cloudflared
@@ -74,7 +161,6 @@ services:
       WATCHTOWER_CLEANUP: "true"
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_SCOPE: "parasite"
-      WATCHTOWER_ROLLING_RESTART: "true"
       # Match tuwunel's stop_grace_period so auto-updates never kill a DB migration.
       WATCHTOWER_TIMEOUT: "30m"
       WATCHTOWER_SCHEDULE: ${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
@@ -83,7 +169,11 @@ services:
 networks:
   matrix:
     name: parasite-matrix
+  feeds:
+    name: parasite-feeds
 
 volumes:
   soju-data:
   tuwunel-data:
+  miniflux-db:
+  rsshub-redis-data:
