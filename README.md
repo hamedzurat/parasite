@@ -83,7 +83,7 @@ Find routes at [docs.rsshub.app](https://docs.rsshub.app/routes/). RSSHub is als
 
 Open `http://<SOJU_BIND_IP>:8081` to see live CPU, memory, network use and logs for this stack's containers.
 
-Dozzle has no login here and holds the Docker socket, which amounts to root on the host if Dozzle is compromised. Keep it on your tailnet only.
+On first open, choose **Turn on login** and create a **Dozzle account**. It is saved in the `dozzle-data` volume. Dozzle holds the Docker socket, which amounts to root on the host if Dozzle is compromised. Keep it on your tailnet only.
 
 ## Root-domain delegation (Cloudflare Pages)
 

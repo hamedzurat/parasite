@@ -148,6 +148,8 @@ services:
       DOZZLE_FILTER: label=com.centurylinklabs.watchtower.scope=parasite
     volumes:
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      # Login account and settings.
+      - dozzle-data:/data
     healthcheck:
       test: ["CMD", "/dozzle", "healthcheck"]
       interval: 30s
@@ -196,3 +198,4 @@ volumes:
   tuwunel-data:
   miniflux-db:
   rsshub-redis-data:
+  dozzle-data:
