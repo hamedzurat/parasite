@@ -15,20 +15,21 @@ flowchart LR
 
 ## Connect directly to tuwunel?
 
-Yes. Point any Matrix client (Element, Element X, Cinny, Fluffychat) directly at `https://<MATRIX_SERVER_NAME>` — no extra web client is required.
+Yes. Point any Matrix client (Element, Element X, Cinny, Fluffychat) directly at `<MATRIX_SERVER_NAME>` (or `https://<MATRIX_PUBLIC_HOST>`) — no extra web client is required.
 
 ## Quick start (about 10 minutes)
 
-1. Create `.env` from `.env.example` and fill in `SOJU_BIND_IP` (`tailscale ip -4`), `MATRIX_SERVER_NAME`, and `CLOUDFLARE_TUNNEL_TOKEN`:
+1. Create `.env` from `.env.example` and fill in `SOJU_BIND_IP` (`tailscale ip -4`), `MATRIX_SERVER_NAME`, `MATRIX_PUBLIC_HOST`, and `CLOUDFLARE_TUNNEL_TOKEN`:
 
    ```fish
    cp .env.example .env
    ```
 
    > **Warning:** `MATRIX_SERVER_NAME` cannot be changed after first start without wiping the `tuwunel-data` volume.
+   > For `@you:zurat.dev` hosted at `matrix.zurat.dev`, set `MATRIX_SERVER_NAME=zurat.dev` and `MATRIX_PUBLIC_HOST=matrix.zurat.dev`. For a non-delegated setup, set both to the same hostname.
 
 2. In Cloudflare Zero Trust -> **Networks** -> **Tunnels**, add one Public Hostname route:
-   - Hostname: `<MATRIX_SERVER_NAME>`
+   - Hostname: `<MATRIX_PUBLIC_HOST>`
    - Service: `HTTP` -> `tuwunel:8008`
 
 3. Start the stack:
@@ -53,14 +54,38 @@ Yes. Point any Matrix client (Element, Element X, Cinny, Fluffychat) directly at
    ./scripts/tuwunel-registration.sh off
    ```
 
+## Root-domain delegation (Cloudflare Pages)
+
+If `MATRIX_SERVER_NAME` (for example `zurat.dev`) hosts a site on Cloudflare Pages while Tuwunel runs at `MATRIX_PUBLIC_HOST` (`matrix.zurat.dev`), add these three files to your site output folder (`public/` or root) and deploy:
+
+1. `.well-known/matrix/server`:
+
+   ```json
+   {"m.server": "matrix.zurat.dev:443"}
+   ```
+
+2. `.well-known/matrix/client`:
+
+   ```json
+   {"m.homeserver": {"base_url": "https://matrix.zurat.dev"}}
+   ```
+
+3. `_headers` (create or append):
+
+   ```text
+   /.well-known/matrix/*
+     Content-Type: application/json
+     Access-Control-Allow-Origin: *
+   ```
+
 ## Verify
 
-Replace `matrix.example.com` with your `MATRIX_SERVER_NAME`:
+Replace `zurat.dev` / `matrix.zurat.dev` with your `MATRIX_SERVER_NAME` / `MATRIX_PUBLIC_HOST`:
 
 ```fish
-curl -fsS https://matrix.example.com/_tuwunel/server_version
-curl -fsS https://matrix.example.com/.well-known/matrix/client
-curl -fsS https://matrix.example.com/.well-known/matrix/server
+curl -fsS https://matrix.zurat.dev/_tuwunel/server_version
+curl -i https://zurat.dev/.well-known/matrix/client
+curl -i https://zurat.dev/.well-known/matrix/server
 ```
 
 ## Notes
@@ -73,5 +98,5 @@ curl -fsS https://matrix.example.com/.well-known/matrix/server
   ```
 
 - **Database migrations:** Both `tuwunel` (`stop_grace_period: 30m`, healthcheck `start_period: 30m`) and `watchtower` (`WATCHTOWER_TIMEOUT: 30m`) wait up to 30 minutes so RocksDB migrations after an upgrade are never killed mid-flight.
-- **Matrix federation:** Enabled by default (`MATRIX_ALLOW_FEDERATION=true`) and delegated to `<MATRIX_SERVER_NAME>:443` via `/.well-known/matrix/server`, so port `8448` is not needed with Cloudflare Tunnel.
+- **Matrix federation:** Enabled by default (`MATRIX_ALLOW_FEDERATION=true`) and delegated to `<MATRIX_PUBLIC_HOST>:443` via `/.well-known/matrix/server`, so port `8448` is not needed with Cloudflare Tunnel.
 - **soju backups / persistence:** SQLite database and IRCv3 chat history live in the `soju-data` volume (`/var/lib/soju/main.db`). `/run/soju` uses `tmpfs` so stale admin sockets cannot block restarts.

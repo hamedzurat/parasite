@@ -32,7 +32,7 @@ case "${1:-}" in
     printf '\nRegistration is OPEN (token-gated).\n'
     printf 'Registration token: %s\n\n' "$TOKEN"
     printf '1. Open your Matrix client (Element, Element X, Cinny, Fluffychat).\n'
-    printf '2. Choose "Create account", set homeserver to https://<MATRIX_SERVER_NAME>, and enter the token above.\n'
+    printf '2. Choose "Create account", set homeserver to <MATRIX_SERVER_NAME> (or https://<MATRIX_PUBLIC_HOST>), and enter the token above.\n'
     printf '   (The very first account automatically becomes server admin in #admins.)\n'
     printf '3. Close registration when finished: ./scripts/tuwunel-registration.sh off\n'
     ;;

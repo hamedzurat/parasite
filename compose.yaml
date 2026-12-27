@@ -34,8 +34,8 @@ services:
     environment:
       TUWUNEL_CONFIG: /etc/tuwunel/tuwunel.toml
       TUWUNEL_SERVER_NAME: ${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}
-      TUWUNEL_WELL_KNOWN__CLIENT: https://${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}
-      TUWUNEL_WELL_KNOWN__SERVER: ${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}:443
+      TUWUNEL_WELL_KNOWN__CLIENT: https://${MATRIX_PUBLIC_HOST:?Set MATRIX_PUBLIC_HOST in .env}
+      TUWUNEL_WELL_KNOWN__SERVER: ${MATRIX_PUBLIC_HOST:?Set MATRIX_PUBLIC_HOST in .env}:443
       TUWUNEL_FEDERATION__ENABLE: ${MATRIX_ALLOW_FEDERATION:-true}
     volumes:
       - ./tuwunel/tuwunel.toml:/etc/tuwunel/tuwunel.toml:ro
