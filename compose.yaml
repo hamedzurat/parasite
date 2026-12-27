@@ -1,0 +1,89 @@
+name: parasite
+
+x-watchtower-labels: &watchtower-labels
+  com.centurylinklabs.watchtower.enable: "true"
+  com.centurylinklabs.watchtower.scope: "parasite"
+
+services:
+  soju:
+    image: codeberg.org/emersion/soju:latest
+    container_name: parasite-soju
+    restart: unless-stopped
+    command: ["-config", "/etc/soju/config"]
+    ports:
+      - "${SOJU_BIND_IP:-127.0.0.1}:${SOJU_PORT:-6667}:6667"
+    volumes:
+      - ./soju/config:/etc/soju/config:ro
+      - soju-data:/var/lib/soju
+    tmpfs:
+      - /run/soju
+    healthcheck:
+      test: ["CMD", "/sojuctl", "-config", "/etc/soju/config", "help"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels: *watchtower-labels
+
+  tuwunel:
+    image: ghcr.io/matrix-construct/tuwunel:latest
+    container_name: parasite-tuwunel
+    restart: unless-stopped
+    # Allow up to 30m for one-time RocksDB migrations after an upgrade.
+    stop_grace_period: 30m
+    environment:
+      TUWUNEL_CONFIG: /etc/tuwunel/tuwunel.toml
+      TUWUNEL_SERVER_NAME: ${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}
+      TUWUNEL_WELL_KNOWN__CLIENT: https://${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}
+      TUWUNEL_WELL_KNOWN__SERVER: ${MATRIX_SERVER_NAME:?Set MATRIX_SERVER_NAME in .env}:443
+      TUWUNEL_FEDERATION__ENABLE: ${MATRIX_ALLOW_FEDERATION:-true}
+    volumes:
+      - ./tuwunel/tuwunel.toml:/etc/tuwunel/tuwunel.toml:ro
+      - tuwunel-data:/var/lib/tuwunel
+    networks:
+      - matrix
+    healthcheck:
+      test: ["CMD", "tuwunel", "--health-check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30m
+    labels: *watchtower-labels
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: parasite-cloudflared
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - tuwunel
+    networks:
+      - matrix
+    labels: *watchtower-labels
+
+  watchtower:
+    image: ghcr.io/nicholas-fedor/watchtower:latest
+    container_name: parasite-watchtower
+    restart: unless-stopped
+    volumes:
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+    environment:
+      TZ: ${TZ:-UTC}
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_SCOPE: "parasite"
+      WATCHTOWER_ROLLING_RESTART: "true"
+      # Match tuwunel's stop_grace_period so auto-updates never kill a DB migration.
+      WATCHTOWER_TIMEOUT: "30m"
+      WATCHTOWER_SCHEDULE: ${WATCHTOWER_SCHEDULE:-0 0 4 * * *}
+    labels: *watchtower-labels
+
+networks:
+  matrix:
+    name: parasite-matrix
+
+volumes:
+  soju-data:
+  tuwunel-data:

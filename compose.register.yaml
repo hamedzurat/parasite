@@ -1,0 +1,7 @@
+services:
+  tuwunel:
+    volumes:
+      - ./tuwunel/.reg_token:/etc/tuwunel/.reg_token:ro
+    environment:
+      TUWUNEL_REGISTRATION__ENABLE: "true"
+      TUWUNEL_REGISTRATION__TOKEN_FILE: /etc/tuwunel/.reg_token

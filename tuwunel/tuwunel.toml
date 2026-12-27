@@ -1,0 +1,21 @@
+[global]
+database_path = "/var/lib/tuwunel"
+
+[global.http]
+# Read the real client IP from Cloudflare Tunnel for rate limiting and login checks.
+ip_source = "cf_connecting_ip"
+
+[global.http.listen]
+address = ["0.0.0.0"]
+port = 8008
+
+[global.federation]
+# Overridden by MATRIX_ALLOW_FEDERATION in .env (default: true).
+enable = true
+
+[global.registration]
+# Registration stays closed by default.
+# Run ./scripts/tuwunel-registration.sh on to open temporary token-gated signup.
+# The first registered user automatically becomes a server admin (#admins).
+enable = false
+displayname_suffix = ""

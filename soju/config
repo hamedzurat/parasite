@@ -1,0 +1,20 @@
+# Plain IRC listener inside the container; compose.yaml binds the host port
+# strictly to SOJU_BIND_IP (your Tailscale IPv4) so WireGuard encrypts traffic.
+listen irc+insecure://0.0.0.0:6667
+
+# Admin Unix socket for sojuctl (backed by ephemeral tmpfs at /run/soju)
+listen unix+admin:///run/soju/admin
+
+# Persistent SQLite database and full IRCv3 message store (search + chathistory)
+db sqlite3 /var/lib/soju/main.db
+message-store db
+
+# Fully-qualified hostname avoids IRC client warnings
+hostname soju.tailscale.local
+title "soju"
+auth internal
+
+# Optional: if an IRC client requires TLS even over Tailscale, mount certs
+# into /etc/soju/certs and switch the listener to:
+# listen ircs://0.0.0.0:6697
+# tls /etc/soju/certs/cert.pem /etc/soju/certs/key.pem
